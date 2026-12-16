@@ -1,0 +1,10 @@
+*.exe
+*.dll
+*.pdb
+*.bak
+*.zip
+*.nupkg
+bin/
+obj/
+.vs/
+.vscode/

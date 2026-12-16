@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Phone Pedals</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #141a22;
+    --border: #25303d;
+    --text: #e6edf3;
+    --muted: #8b98a8;
+    --brake: #ef4444;
+    --brake-glow: rgba(239, 68, 68, 0.35);
+    --gas: #22c55e;
+    --gas-glow: rgba(34, 197, 94, 0.35);
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 8px #f59e0b;
+  }
+  .dot.ok {
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+  }
+  .dot.err {
+    background: #ef4444;
+    box-shadow: 0 0 8px #ef4444;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn {
+    background: #1d2632;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .btn.active {
+    background: #2563eb;
+    border-color: #3b82f6;
+  }
+  .pedals {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+  .pedal {
+    position: relative;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 12px;
+  }
+  .pedal.brake.active {
+    border-color: var(--brake);
+    box-shadow: inset 0 0 24px var(--brake-glow);
+  }
+  .pedal.gas.active {
+    border-color: var(--gas);
+    box-shadow: inset 0 0 24px var(--gas-glow);
+  }
+  .fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 0%;
+    pointer-events: none;
+    transition: none;
+  }
+  .pedal.brake .fill {
+    background: linear-gradient(to top, rgba(239, 68, 68, 0.72), rgba(239, 68, 68, 0.25));
+  }
+  .pedal.gas .fill {
+    background: linear-gradient(to top, rgba(34, 197, 94, 0.72), rgba(34, 197, 94, 0.25));
+  }
+  .guides {
+    position: absolute;
+    inset: 8% 12%;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    opacity: 0.22;
+  }
+  .guide-line {
+    width: 100%;
+    height: 1px;
+    background: var(--text);
+  }
+  .label {
+    position: relative;
+    z-index: 2;
+    font-size: clamp(18px, 3.2vw, 28px);
+    font-weight: 800;
+    letter-spacing: 2px;
+    pointer-events: none;
+  }
+  .sub {
+    position: relative;
+    z-index: 2;
+    font-size: 12px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .pct {
+    position: relative;
+    z-index: 2;
+    font-size: clamp(32px, 6vw, 56px);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">Connecting...</span>
+    </div>
+    <div class="controls">
+      <button id="modeBtn" class="btn active" type="button">Mode: Slide</button>
+      <button id="fsBtn" class="btn" type="button">Fullscreen</button>
+    </div>
+  </div>
+
+  <div class="pedals">
+    <div id="brakePad" class="pedal brake" data-pedal="brake">
+      <div class="fill" id="brakeFill"></div>
+      <div class="guides">
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+      </div>
+      <div class="label">BRAKE</div>
+      <div class="pct" id="brakePct">0%</div>
+      <div class="sub">Slide up for pressure (LT)</div>
+    </div>
+
+    <div id="gasPad" class="pedal gas" data-pedal="gas">
+      <div class="fill" id="gasFill"></div>
+      <div class="guides">
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+        <div class="guide-line"></div>
+      </div>
+      <div class="label">GAS</div>
+      <div class="pct" id="gasPct">0%</div>
+      <div class="sub">Slide up for throttle (RT)</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const modeBtn = document.getElementById('modeBtn');
+  const fsBtn = document.getElementById('fsBtn');
+
+  const brakePad = document.getElementById('brakePad');
+  const gasPad = document.getElementById('gasPad');
+  const brakeFill = document.getElementById('brakeFill');
+  const gasFill = document.getElementById('gasFill');
+  const brakePct = document.getElementById('brakePct');
+  const gasPct = document.getElementById('gasPct');
+
+  let slideMode = true;
+  let gas = 0;
+  let brake = 0;
+  let gasPointer = null;
+  let brakePointer = null;
+  let ws = null;
+  let wakeLock = null;
+  let lastSent = '';
+
+  function setStatus(state, text) {
+    statusDot.className = 'dot ' + state;
+    statusText.textContent = text;
+  }
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    ws = new WebSocket(proto + location.host + '/ws');
+    ws.onopen = () => {
+      setStatus('ok', 'Connected');
+      sendState(true);
+    };
+    ws.onclose = () => {
+      setStatus('err', 'Reconnecting...');
+      setTimeout(connect, 800);
+    };
+    ws.onerror = () => {
+      try { ws.close(); } catch {}
+    };
+  }
+
+  function sendState(force) {
+    const payload = gas.toFixed(3) + ',' + brake.toFixed(3);
+    if (!force && payload === lastSent) return;
+    lastSent = payload;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(payload);
+    }
+  }
+
+  function updateUI() {
+    const g = Math.round(gas * 100);
+    const b = Math.round(brake * 100);
+    gasFill.style.height = g + '%';
+    brakeFill.style.height = b + '%';
+    gasPct.textContent = g + '%';
+    brakePct.textContent = b + '%';
+    gasPad.classList.toggle('active', gasPointer !== null);
+    brakePad.classList.toggle('active', brakePointer !== null);
+  }
+
+  function calcValue(pad, clientY) {
+    if (!slideMode) return 1.0;
+    const rect = pad.getBoundingClientRect();
+    const raw = (rect.bottom - clientY) / rect.height;
+    // leave a small margin at top and bottom so 0% and 100% are easy to reach
+    return Math.max(0, Math.min(1, (raw - 0.08) / 0.84));
+  }
+
+  async function ensureWakeLock() {
+    if (!wakeLock && 'wakeLock' in navigator) {
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+    }
+  }
+
+  function bindPedal(pad, isGas) {
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ensureWakeLock();
+      try { navigator.vibrate && navigator.vibrate(10); } catch {}
+      try { pad.setPointerCapture(e.pointerId); } catch {}
+      if (isGas) {
+        gasPointer = e.pointerId;
+        gas = calcValue(pad, e.clientY);
+      } else {
+        brakePointer = e.pointerId;
+        brake = calcValue(pad, e.clientY);
+      }
+      updateUI();
+      sendState(true);
+    });
+
+    pad.addEventListener('pointermove', (e) => {
+      if (isGas && e.pointerId === gasPointer) {
+        gas = calcValue(pad, e.clientY);
+      } else if (!isGas && e.pointerId === brakePointer) {
+        brake = calcValue(pad, e.clientY);
+      } else {
+        return;
+      }
+      updateUI();
+      sendState(false);
+    });
+
+    const release = (e) => {
+      if (isGas && e.pointerId === gasPointer) {
+        gasPointer = null;
+        gas = 0;
+      } else if (!isGas && e.pointerId === brakePointer) {
+        brakePointer = null;
+        brake = 0;
+      } else {
+        return;
+      }
+      updateUI();
+      sendState(true);
+    };
+
+    pad.addEventListener('pointerup', release);
+    pad.addEventListener('pointercancel', release);
+    pad.addEventListener('lostpointercapture', release);
+  }
+
+  bindPedal(gasPad, true);
+  bindPedal(brakePad, false);
+
+  modeBtn.addEventListener('click', () => {
+    slideMode = !slideMode;
+    modeBtn.textContent = slideMode ? 'Mode: Slide' : 'Mode: Tap 100%';
+    modeBtn.classList.toggle('active', slideMode);
+  });
+
+  fsBtn.addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        if (screen.orientation && screen.orientation.lock) {
+          try { await screen.orientation.lock('landscape'); } catch {}
+        }
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {}
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      gasPointer = null;
+      brakePointer = null;
+      gas = 0;
+      brake = 0;
+      updateUI();
+      sendState(true);
+      wakeLock = null;
+    } else {
+      ensureWakeLock();
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        connect();
+      }
+    }
+  });
+
+  window.addEventListener('pageshow', () => {
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      connect();
+    }
+  });
+  window.addEventListener('online', () => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      connect();
+    }
+  });
+
+  // keepalive for the timeout reset
+  setInterval(() => sendState(true), 250);
+  connect();
+})();
+</script>
+</body>
+</html>
